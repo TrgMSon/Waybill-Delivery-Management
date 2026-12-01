@@ -1,0 +1,163 @@
+# Build app Android trên máy Ubuntu của GitHub → file .apk ký bằng khóa release cố định
+# và tự động tăng versionCode để cài đè cập nhật trực tiếp trên điện thoại.
+# Biến:
+# - Variables: API_BASE_URL (vd: https://api.example.com/api)
+# - Secrets: ANDROID_KEYSTORE_BASE64, ANDROID_STORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+name: Android build (APK)
+
+on:
+  workflow_dispatch: # Cho phép trigger bằng tay
+    inputs:
+      api_base_url:
+        description: 'Địa chỉ API (bỏ trống để dùng biến API_BASE_URL)'
+        required: false
+        type: string
+  push:
+    branches: [ 'mobile_app' ] # Chỉ chạy khi push lên nhánh mobile_app
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/build_apk.yml'
+      - '!mobile/**/*.md'
+      - '!mobile/test/**'
+      - '!mobile/tool/**'
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write # để đăng và cập nhật file trên Releases
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    env:
+      API_BASE_URL: ${{ inputs.api_base_url || vars.API_BASE_URL }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+    defaults:
+      run:
+        working-directory: ./mobile
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # Nếu thiếu địa chỉ, app sẽ gọi 10.0.2.2 và không kết nối được trên điện thoại thật.
+      - name: Kiểm tra địa chỉ API
+        run: |
+          case "$API_BASE_URL" in
+            http://*|https://*) echo "API: $API_BASE_URL" ;;
+            *)
+              echo "::error::Chưa đặt API_BASE_URL hợp lệ (phải bắt đầu bằng http:// hoặc https://)."
+              exit 1
+              ;;
+          esac
+
+      - name: Kiểm tra Secrets ký ứng dụng
+        run: |
+          for v in ANDROID_KEYSTORE_BASE64 ANDROID_STORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Thiếu secret $v trong Settings → Secrets and variables → Actions."
+              exit 1
+            fi
+          done
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.2'
+          cache: true
+
+      - name: Cấu hình keystore và key.properties
+        run: |
+          mkdir -p android/app
+          echo "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > android/app/upload-keystore.jks
+          cat <<EOF > android/key.properties
+          storePassword=$ANDROID_STORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+
+      - name: Tự động tăng versionCode trong pubspec.yaml
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          pubspec_path = Path("pubspec.yaml")
+          content = pubspec_path.read_text(encoding="utf-8")
+          run_num = int("${{ github.run_number }}")
+
+          def bump_version(match):
+              prefix = match.group(1)
+              ver_name = match.group(2)
+              old_code = int(match.group(3)) if match.group(3) else 0
+              new_code = max(old_code + 1, run_num)
+              print(f"Cập nhật version: {ver_name}+{old_code} -> {ver_name}+{new_code}")
+              return f"{prefix}{ver_name}+{new_code}"
+
+          new_content, count = re.subn(
+              r"^(version:\s*)([0-9]+\.[0-9]+\.[0-9]+)(?:\+([0-9]+))?",
+              bump_version,
+              content,
+              count=1,
+              flags=re.MULTILINE,
+          )
+          if count == 0:
+              raise SystemExit("Không tìm thấy dòng version: hợp lệ trong pubspec.yaml")
+          pubspec_path.write_text(new_content, encoding="utf-8")
+          PY
+
+      - name: Cài thư viện
+        run: flutter pub get
+
+      - name: Cho phép gọi backend qua HTTP
+        run: |
+          case "$API_BASE_URL" in
+            http://*)
+              sed -i 's/<application/<application android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml
+              grep -q 'android:usesCleartextTraffic="true"' android/app/src/main/AndroidManifest.xml
+              ;;
+          esac
+
+      - name: Build APK (release)
+        run: flutter build apk --release --dart-define=API_BASE_URL="$API_BASE_URL"
+
+      - name: Đóng gói APK
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk delivery-app.apk
+          ls -lh delivery-app.apk
+
+      - name: Đăng lên Releases (link tải cố định)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="android-latest-${GITHUB_REF_NAME//\//-}"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" delivery-app.apk --prerelease --target "$GITHUB_SHA" \
+              --title "Android mới nhất – $GITHUB_REF_NAME" \
+              --notes "APK từ commit ${GITHUB_SHA::7} trên nhánh $GITHUB_REF_NAME. Tải về và cài trực tiếp lên điện thoại Android."
+          else
+            gh release upload "$TAG" delivery-app.apk --clobber
+            gh release edit "$TAG" --target "$GITHUB_SHA" \
+              --notes "APK mới nhất từ commit ${GITHUB_SHA::7} trên nhánh $GITHUB_REF_NAME (build #${GITHUB_RUN_NUMBER}). Tải về và cài trực tiếp lên điện thoại Android."
+          fi
+          echo "Link tải: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/delivery-app.apk"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: delivery-app-android
+          # Do actions (ngoại trừ run) luôn lấy root repo làm gốc, ta cần trỏ vào thư mục mobile
+          path: mobile/delivery-app.apk
+          retention-days: 14
