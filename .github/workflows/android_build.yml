@@ -15,7 +15,7 @@ on:
     branches: [ 'mobile_app' ] # Chỉ chạy khi push lên nhánh mobile_app
     paths:
       - 'mobile/**'
-      - '.github/workflows/build_apk.yml'
+      - '.github/workflows/android_build.yml'
       - '!mobile/**/*.md'
       - '!mobile/test/**'
       - '!mobile/tool/**'
