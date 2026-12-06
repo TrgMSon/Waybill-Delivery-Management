@@ -11,6 +11,7 @@ class AuthService {
   static const String _keyRefreshToken = 'refreshToken';
 
   final FlutterSecureStorage _secureStorage;
+  Future<String?>? _refreshInProgress;
 
   AuthService({FlutterSecureStorage? secureStorage})
     : _secureStorage = secureStorage ?? const FlutterSecureStorage();
@@ -63,7 +64,7 @@ class AuthService {
 
         final refreshToken =
             (dataMap['refreshToken'] as String?) ??
-            _extractCookieValue(res.headers['set-cookie'], 'refreshToken');
+            _extractCookieValue(res.headers['set-cookie'], 'refresh_token');
 
         if (accessToken == null || accessToken.isEmpty) {
           return const AuthResponse(
@@ -108,6 +109,61 @@ class AuthService {
 
   Future<String?> getRefreshToken() =>
       _secureStorage.read(key: _keyRefreshToken);
+
+  Future<String?> refreshAccessToken() {
+    return _refreshInProgress ??= _refreshAccessToken().whenComplete(() {
+      _refreshInProgress = null;
+    });
+  }
+
+  Future<String?> _refreshAccessToken() async {
+    final refreshToken = await getRefreshToken();
+    if (refreshToken == null || refreshToken.isEmpty) return null;
+
+    final response = await http
+        .post(
+          Uri.parse('${ApiConfig.baseUrl}/auth/refresh-token'),
+          headers: {'Cookie': 'refresh_token=$refreshToken'},
+        )
+        .timeout(ApiConfig.connectTimeout);
+
+    if (response.statusCode == 401) return null;
+    final decoded = response.body.isNotEmpty ? jsonDecode(response.body) : null;
+    final rootMap = decoded is Map<String, dynamic> ? decoded : null;
+    final dataMap = rootMap?['data'] is Map<String, dynamic>
+        ? rootMap!['data'] as Map<String, dynamic>
+        : null;
+    final apiSuccess = rootMap?['success'] is bool
+        ? rootMap!['success'] as bool
+        : response.statusCode >= 200 && response.statusCode < 300;
+    if (!apiSuccess ||
+        response.statusCode < 200 ||
+        response.statusCode >= 300) {
+      throw FormatException(
+        rootMap?['message']?.toString() ?? 'Không thể làm mới phiên đăng nhập.',
+      );
+    }
+
+    final accessToken = dataMap?['accessToken'] as String?;
+    final rotatedRefreshToken = _extractCookieValue(
+      response.headers['set-cookie'],
+      'refresh_token',
+    );
+    if (accessToken == null ||
+        accessToken.isEmpty ||
+        rotatedRefreshToken == null) {
+      throw const FormatException(
+        'Máy chủ trả về thông tin làm mới phiên không hợp lệ.',
+      );
+    }
+
+    await _secureStorage.write(key: _keyAccessToken, value: accessToken);
+    await _secureStorage.write(
+      key: _keyRefreshToken,
+      value: rotatedRefreshToken,
+    );
+    return accessToken;
+  }
 
   Future<void> logout() async {
     await _secureStorage.delete(key: _keyAccessToken);

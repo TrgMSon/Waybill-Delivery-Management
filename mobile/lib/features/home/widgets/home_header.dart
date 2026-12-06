@@ -3,10 +3,23 @@ import 'package:flutter/material.dart';
 import 'home_colors.dart';
 
 class HomeHeader extends StatelessWidget {
-  const HomeHeader({super.key});
+  const HomeHeader({
+    required this.email,
+    required this.onRefresh,
+    required this.refreshing,
+    super.key,
+  });
+
+  final String? email;
+  final VoidCallback onRefresh;
+  final bool refreshing;
 
   @override
   Widget build(BuildContext context) {
+    final displayEmail = email;
+    final subtitle = displayEmail == null || displayEmail.isEmpty
+        ? 'Chào mừng trở lại'
+        : displayEmail;
     return Row(
       children: [
         Container(
@@ -19,54 +32,44 @@ class HomeHeader extends StatelessWidget {
           child: const Icon(Icons.person, color: HomeColors.blue, size: 27),
         ),
         const SizedBox(width: 12),
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Chào buổi sáng,',
+              const Text(
+                'Xin chào, tài xế',
                 style: TextStyle(color: HomeColors.muted, fontSize: 13),
               ),
               SizedBox(height: 3),
               Text(
-                'Minh Anh 👋',
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: HomeColors.navy,
-                  fontSize: 19,
+                  fontSize: 15,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ],
           ),
         ),
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(15),
-          ),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              const Icon(
-                Icons.notifications_none,
-                color: HomeColors.navy,
-                size: 24,
-              ),
-              Positioned(
-                top: 9,
-                right: 10,
-                child: Container(
-                  width: 7,
-                  height: 7,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFFF6B6B),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            ],
+        IconButton(
+          onPressed: refreshing ? null : onRefresh,
+          tooltip: 'Tải lại',
+          icon: refreshing
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.refresh, color: HomeColors.navy),
+          style: IconButton.styleFrom(
+            backgroundColor: Colors.white,
+            minimumSize: const Size(44, 44),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(15),
+            ),
           ),
         ),
       ],
