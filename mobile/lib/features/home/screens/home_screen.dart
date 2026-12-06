@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-import 'widgets/active_delivery_card.dart';
-import 'widgets/driver_availability_card.dart';
-import 'widgets/home_bottom_navigation.dart';
-import 'widgets/home_colors.dart';
-import 'widgets/home_header.dart';
-import 'widgets/home_section_header.dart';
-import 'widgets/route_preview_card.dart';
-import 'widgets/today_stats.dart';
+import '../widgets/active_delivery_card.dart';
+import '../widgets/driver_availability_card.dart';
+import '../widgets/home_bottom_navigation.dart';
+import '../widgets/home_colors.dart';
+import '../widgets/home_header.dart';
+import '../widgets/home_section_header.dart';
+import '../widgets/route_preview_card.dart';
+import '../widgets/today_stats.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});

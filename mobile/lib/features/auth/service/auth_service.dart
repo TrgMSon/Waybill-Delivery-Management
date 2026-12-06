@@ -1,0 +1,165 @@
+import 'dart:convert';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+import 'package:mobile/config/api_config.dart';
+import 'package:mobile/features/auth/models/auth_response.dart';
+import 'package:mobile/utils/app_preferences.dart';
+
+class AuthService {
+  static const String _keyAccessToken = 'accessToken';
+  static const String _keyRefreshToken = 'refreshToken';
+
+  final FlutterSecureStorage _secureStorage;
+
+  AuthService({FlutterSecureStorage? secureStorage})
+    : _secureStorage = secureStorage ?? const FlutterSecureStorage();
+
+  String? _extractCookieValue(String? setCookieHeader, String cookieName) {
+    if (setCookieHeader == null || setCookieHeader.isEmpty) return null;
+    final parts = setCookieHeader.split(';');
+    for (final part in parts) {
+      final trimed = part.trim();
+      final prefix = '$cookieName=';
+      if (trimed.startsWith(prefix)) {
+        final value = trimed.substring(prefix.length);
+        return value.isNotEmpty ? value : null;
+      }
+    }
+    return null;
+  }
+
+  Future<AuthResponse> login(String email, String password) async {
+    try {
+      final uri = Uri.parse('${ApiConfig.baseUrl}/auth/login');
+      final res = await http
+          .post(
+            uri,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'email': email.trim(), 'password': password}),
+          )
+          .timeout(ApiConfig.connectTimeout);
+
+      final decoded = res.body.isNotEmpty ? jsonDecode(res.body) : null;
+      final Map<String, dynamic>? rootMap = decoded is Map<String, dynamic>
+          ? decoded
+          : null;
+
+      final bool apiSuccess = rootMap?['success'] is bool
+          ? rootMap!['success'] as bool
+          : (res.statusCode >= 200 && res.statusCode < 300);
+
+      final Map<String, dynamic>? dataMap =
+          rootMap?['data'] is Map<String, dynamic>
+          ? rootMap!['data'] as Map<String, dynamic>
+          : null;
+      if (res.statusCode >= 200 &&
+          res.statusCode < 300 &&
+          apiSuccess &&
+          dataMap != null) {
+        final accessToken = dataMap['accessToken'] as String?;
+        final role = dataMap['role'] as String?;
+        final userJson = dataMap['userResponse'];
+
+        final refreshToken =
+            (dataMap['refreshToken'] as String?) ??
+            _extractCookieValue(res.headers['set-cookie'], 'refreshToken');
+
+        if (accessToken == null || accessToken.isEmpty) {
+          return const AuthResponse(
+            success: false,
+            message: 'Phiên đăng nhập không hợp lệ',
+          );
+        }
+
+        await _secureStorage.write(key: _keyAccessToken, value: accessToken);
+        if (refreshToken != null && refreshToken.isNotEmpty) {
+          await _secureStorage.write(
+            key: _keyRefreshToken,
+            value: refreshToken,
+          );
+        }
+
+        final prefs = await AppPreferences.getInstance();
+        if (role != null) {
+          await prefs.setRole(role);
+        }
+        if (userJson != null) {
+          await prefs.setUserJson(jsonEncode(userJson));
+        }
+
+        return AuthResponse(
+          success: true,
+          message: rootMap?['message']?.toString() ?? 'Đăng nhập thành công',
+          role: role,
+        );
+      }
+
+      final errorMsg =
+          rootMap?['message']?.toString() ??
+          (res.body.isNotEmpty ? res.body : 'Đăng nhập thất bại');
+      return AuthResponse(success: false, message: errorMsg);
+    } catch (_) {
+      return const AuthResponse(success: false, message: 'Lỗi kết nối');
+    }
+  }
+
+  Future<String?> getAccessToken() => _secureStorage.read(key: _keyAccessToken);
+
+  Future<String?> getRefreshToken() =>
+      _secureStorage.read(key: _keyRefreshToken);
+
+  Future<void> logout() async {
+    await _secureStorage.delete(key: _keyAccessToken);
+    await _secureStorage.delete(key: _keyRefreshToken);
+    final prefs = await AppPreferences.getInstance();
+    await prefs.clearSession();
+  }
+
+  Future<AuthResponse> register(
+    String email,
+    String password,
+    String fullName,
+    String phone,
+  ) async {
+    try {
+      final uri = Uri.parse('${ApiConfig.baseUrl}/auth/register');
+      final res = await http
+          .post(
+            uri,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'email': email.trim(),
+              'fullName': fullName.trim(),
+              'phone': phone.trim(),
+              'password': password.trim(),
+            }),
+          )
+          .timeout(ApiConfig.connectTimeout);
+
+      final decoded = res.body.isNotEmpty ? jsonDecode(res.body) : null;
+      final Map<String, dynamic>? rootMap = decoded is Map<String, dynamic>
+          ? decoded
+          : null;
+
+      final bool apiSuccess = rootMap?['success'] is bool
+          ? rootMap!['success'] as bool
+          : (res.statusCode >= 200 && res.statusCode < 300);
+
+      if (apiSuccess) {
+        return AuthResponse(
+          success: true,
+          message: rootMap!['message'].toString(),
+          role: null,
+        );
+      }
+
+      final errorMsg =
+          rootMap?['message']?.toString() ??
+          (res.body.isNotEmpty ? res.body : 'Đăng ký thất bại');
+      return AuthResponse(success: false, message: errorMsg);
+    } catch (_) {
+      return const AuthResponse(success: false, message: 'Lỗi kết nối');
+    }
+  }
+}
