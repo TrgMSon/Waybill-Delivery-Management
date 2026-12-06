@@ -88,7 +88,7 @@ public class AuthServiceImpl implements AuthService {
         UserResponse userResponse = UserResponse.builder()
                 .id(user.getId())
                 .email(user.getEmail())
-                .phone(user.getPhone())
+                .fullName(user.getFullName())
                 .role(user.getRole().name())
                 .build();
 
@@ -117,7 +117,7 @@ public class AuthServiceImpl implements AuthService {
                 .userResponse(UserResponse.builder()
                         .id(oldToken.getUser().getId())
                         .email(oldToken.getUser().getEmail())
-                        .phone(oldToken.getUser().getPhone())
+                        .fullName(oldToken.getUser().getFullName())
                         .role(oldToken.getUser().getRole().name())
                         .build())
                 .build();
