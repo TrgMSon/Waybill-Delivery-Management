@@ -27,9 +27,4 @@ public class RegisterRequest {
 
     @Size(max = 20, message = "Số điện thoại tối đa 20 ký tự")
     private String phone;
-
-    public RegisterRequest(String email, String password) {
-        this.email = email;
-        this.password = password;
-    }
 }
