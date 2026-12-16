@@ -10,6 +10,7 @@ import 'package:mobile/features/home/widgets/home_header.dart';
 import 'package:mobile/features/home/widgets/home_loading_indicator.dart';
 import 'package:mobile/features/home/widgets/home_shipments_button.dart';
 import 'package:mobile/features/home/widgets/reject_reason_dialog.dart';
+import 'package:mobile/features/auth/screens/profile_screen.dart';
 import 'package:mobile/features/shipments/screens/shipment_list_screen.dart';
 import 'package:mobile/utils/app_preferences.dart';
 
@@ -85,6 +86,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 HomeHeader(
                   email: _driverName,
                   onRefresh: _loadHomeData,
+                  onProfileTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ProfileScreen(),
+                      ),
+                    );
+                  },
                   refreshing: _isLoading,
                 ),
                 const SizedBox(height: 24),

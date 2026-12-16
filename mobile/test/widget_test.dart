@@ -32,6 +32,18 @@ void main() {
     expect(find.text('Lộ trình tiếp theo'), findsNothing);
   });
 
+  testWidgets('opens the profile from the home screen', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(home: HomeScreen(repository: _FakeDriverHomeRepository())),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Hồ sơ'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hồ sơ tài xế'), findsOneWidget);
+  });
+
   testWidgets('accepts an offered assignment', (tester) async {
     final repository = _FakeDriverHomeRepository();
     await tester.pumpWidget(

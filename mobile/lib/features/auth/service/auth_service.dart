@@ -173,11 +173,68 @@ class AuthService {
     return accessToken;
   }
 
-  Future<void> logout() async {
-    await _secureStorage.delete(key: _keyAccessToken);
-    await _secureStorage.delete(key: _keyRefreshToken);
-    final prefs = await AppPreferences.getInstance();
-    await prefs.clearSession();
+  Future<AuthResponse> logout() async {
+    try {
+      final refreshToken = await getRefreshToken();
+      final headers = <String, String>{};
+      if (refreshToken != null && refreshToken.isNotEmpty) {
+        headers['Cookie'] = 'refresh_token=$refreshToken';
+      }
+
+      final uri = Uri.parse('${ApiConfig.baseUrl}/auth/logout');
+      final request = _httpClient == null
+          ? http.post(uri, headers: headers)
+          : _httpClient.post(uri, headers: headers);
+      final response = await request.timeout(ApiConfig.connectTimeout);
+      final decoded = response.body.isNotEmpty
+          ? jsonDecode(response.body)
+          : null;
+      final rootMap = decoded is Map<String, dynamic> ? decoded : null;
+      final apiSuccess = rootMap?['success'] is bool
+          ? rootMap!['success'] as bool
+          : response.statusCode >= 200 && response.statusCode < 300;
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          apiSuccess) {
+        return AuthResponse(
+          success: true,
+          message: rootMap?['message']?.toString() ?? 'Đăng xuất thành công.',
+        );
+      }
+
+      return AuthResponse(
+        success: false,
+        message:
+            rootMap?['message']?.toString() ??
+            'Không thể xác nhận đăng xuất với máy chủ.',
+      );
+    } on SocketException {
+      return const AuthResponse(
+        success: false,
+        message: 'Không thể kết nối máy chủ để xác nhận đăng xuất.',
+      );
+    } on http.ClientException {
+      return const AuthResponse(
+        success: false,
+        message: 'Không thể kết nối máy chủ để xác nhận đăng xuất.',
+      );
+    } on TimeoutException {
+      return const AuthResponse(
+        success: false,
+        message: 'Máy chủ phản hồi quá lâu khi đăng xuất.',
+      );
+    } on FormatException {
+      return const AuthResponse(
+        success: false,
+        message: 'Máy chủ trả về dữ liệu đăng xuất không hợp lệ.',
+      );
+    } finally {
+      await _secureStorage.delete(key: _keyAccessToken);
+      await _secureStorage.delete(key: _keyRefreshToken);
+      final prefs = await AppPreferences.getInstance();
+      await prefs.clearSession();
+    }
   }
 
   Future<AuthResponse> register(
