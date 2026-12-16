@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobile/features/auth/screens/register_screen.dart';
 import 'package:mobile/features/auth/service/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -30,12 +31,21 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (response.success) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(response.message)));
+          .showSnackBar(SnackBar(content: Text('Đăng nhập thành công')));
       Navigator.pushReplacementNamed(context, '/home');
     } else {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(response.message)));
+          .showSnackBar(SnackBar(content: Text('Email hoặc mật khẩu không đúng')));
     }
+  }
+
+  Future<void> _openRegister() async {
+    final message = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(builder: (_) => const RegisterScreen()),
+    );
+    if (!mounted || message == null) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -227,6 +237,18 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           child: const Text('Đăng nhập'),
                         ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextButton(
+                        onPressed: _openRegister,
+                        style: TextButton.styleFrom(
+                          foregroundColor: const Color(0xFF246BFD),
+                          textStyle: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        child: const Text('Chưa có tài khoản? Đăng ký tài xế'),
                       ),
                       const Spacer(),
                     ],
