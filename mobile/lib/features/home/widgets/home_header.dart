@@ -6,12 +6,14 @@ class HomeHeader extends StatelessWidget {
   const HomeHeader({
     required this.email,
     required this.onRefresh,
+    required this.onProfileTap,
     required this.refreshing,
     super.key,
   });
 
   final String? email;
   final VoidCallback onRefresh;
+  final VoidCallback onProfileTap;
   final bool refreshing;
 
   @override
@@ -54,6 +56,22 @@ class HomeHeader extends StatelessWidget {
             ],
           ),
         ),
+        IconButton(
+          onPressed: onProfileTap,
+          tooltip: 'Hồ sơ',
+          icon: const Icon(
+            Icons.account_circle_outlined,
+            color: HomeColors.navy,
+          ),
+          style: IconButton.styleFrom(
+            backgroundColor: Colors.white,
+            minimumSize: const Size(44, 44),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(15),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
         IconButton(
           onPressed: refreshing ? null : onRefresh,
           tooltip: 'Tải lại',
