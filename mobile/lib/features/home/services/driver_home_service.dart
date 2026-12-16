@@ -15,21 +15,9 @@ class DriverHomeService implements DriverHomeRepository {
 
   @override
   Future<DriverHomeData> loadHomeData() async {
-    final accessToken = await _authService.getAccessToken();
-    if (accessToken == null || accessToken.isEmpty) {
-      throw const DriverHomeApiException(
-        'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
-      );
-    }
-
-    final headers = {
-      'Accept': 'application/json',
-      'Authorization': 'Bearer $accessToken',
-    };
-
     final results = await Future.wait([
-      _loadAssignments('OFFERED', headers),
-      _loadAssignments('ACCEPTED', headers),
+      _loadAssignments('OFFERED'),
+      _loadAssignments('ACCEPTED'),
     ]);
 
     return DriverHomeData(
@@ -47,10 +35,26 @@ class DriverHomeService implements DriverHomeRepository {
     );
   }
 
-  Future<List<DriverHomeAssignment>> _loadAssignments(
-    String status,
-    Map<String, String> headers,
-  ) async {
+  @override
+  Future<void> acceptAssignment(int assignmentId) {
+    return _postJson(
+      Uri.parse('${ApiConfig.baseUrl}/assignments/$assignmentId/accept'),
+    );
+  }
+
+  @override
+  Future<void> rejectAssignment({
+    required int assignmentId,
+    required int shipmentId,
+    required String reason,
+  }) {
+    return _postJson(
+      Uri.parse('${ApiConfig.baseUrl}/assignments/$assignmentId/reject'),
+      body: {'shipmentId': shipmentId, 'reason': reason},
+    );
+  }
+
+  Future<List<DriverHomeAssignment>> _loadAssignments(String status) async {
     final assignmentsUri = Uri.parse('${ApiConfig.baseUrl}/assignments/my')
         .replace(
           queryParameters: {
@@ -60,7 +64,7 @@ class DriverHomeService implements DriverHomeRepository {
             'sort': 'offeredAt,desc',
           },
         );
-    final page = await _getJson(assignmentsUri, headers);
+    final page = await _getJson(assignmentsUri);
     final content = page['content'];
     if (content is! List) {
       throw const FormatException(
@@ -85,7 +89,6 @@ class DriverHomeService implements DriverHomeRepository {
 
         final shipmentJson = await _getJson(
           Uri.parse('${ApiConfig.baseUrl}/shipments/${shipmentId.toInt()}'),
-          headers,
         );
         final shipment = DriverHomeShipment.fromJson(shipmentJson);
         return DriverHomeAssignment.fromJson(item, shipment);
@@ -93,14 +96,39 @@ class DriverHomeService implements DriverHomeRepository {
     );
   }
 
-  Future<Map<String, dynamic>> _getJson(
-    Uri uri,
-    Map<String, String> headers,
-  ) async {
-    var requestHeaders = Map<String, String>.of(headers);
+  Future<Map<String, dynamic>> _getJson(Uri uri) {
+    return _requestJson(uri);
+  }
+
+  Future<void> _postJson(Uri uri, {Object? body}) async {
+    await _requestJson(uri, method: 'POST', body: body);
+  }
+
+  Future<Map<String, dynamic>> _requestJson(
+    Uri uri, {
+    String method = 'GET',
+    Object? body,
+  }) async {
+    final accessToken = await _authService.getAccessToken();
+    if (accessToken == null || accessToken.isEmpty) {
+      throw const DriverHomeApiException(
+        'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+      );
+    }
+
+    var requestHeaders = <String, String>{
+      'Accept': 'application/json',
+      'Authorization': 'Bearer $accessToken',
+      if (body != null) 'Content-Type': 'application/json',
+    };
     late http.Response response;
     try {
-      response = await _sendGet(uri, requestHeaders);
+      response = await _sendRequest(
+        uri,
+        method: method,
+        headers: requestHeaders,
+        body: body,
+      );
     } on SocketException {
       throw const DriverHomeApiException(
         'Không thể kết nối máy chủ. Vui lòng kiểm tra mạng.',
@@ -116,7 +144,18 @@ class DriverHomeService implements DriverHomeRepository {
     }
 
     if (response.statusCode == 401) {
-      final refreshedToken = await _authService.refreshAccessToken();
+      final String? refreshedToken;
+      try {
+        refreshedToken = await _authService.refreshAccessToken();
+      } on SocketException {
+        throw const DriverHomeApiException(
+          'Không thể kết nối máy chủ. Vui lòng kiểm tra mạng.',
+        );
+      } on TimeoutException {
+        throw const DriverHomeApiException(
+          'Máy chủ phản hồi quá lâu. Vui lòng thử lại.',
+        );
+      }
       if (refreshedToken == null) {
         throw const DriverHomeApiException(
           'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
@@ -126,7 +165,26 @@ class DriverHomeService implements DriverHomeRepository {
         ...requestHeaders,
         'Authorization': 'Bearer $refreshedToken',
       };
-      response = await _sendGet(uri, requestHeaders);
+      try {
+        response = await _sendRequest(
+          uri,
+          method: method,
+          headers: requestHeaders,
+          body: body,
+        );
+      } on SocketException {
+        throw const DriverHomeApiException(
+          'Không thể kết nối máy chủ. Vui lòng kiểm tra mạng.',
+        );
+      } on http.ClientException {
+        throw const DriverHomeApiException(
+          'Không thể kết nối máy chủ. Vui lòng kiểm tra mạng.',
+        );
+      } on TimeoutException {
+        throw const DriverHomeApiException(
+          'Máy chủ phản hồi quá lâu. Vui lòng thử lại.',
+        );
+      }
     }
 
     final Object? decoded;
@@ -147,6 +205,12 @@ class DriverHomeService implements DriverHomeRepository {
       );
     }
 
+    if (decoded is Map<String, dynamic> && decoded['success'] == false) {
+      throw DriverHomeApiException(
+        decoded['message']?.toString() ?? 'Không thể thực hiện thao tác.',
+      );
+    }
+
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException(
         'Dữ liệu API không hợp lệ: nội dung không đúng định dạng.',
@@ -160,13 +224,33 @@ class DriverHomeService implements DriverHomeRepository {
     return decoded;
   }
 
-  Future<http.Response> _sendGet(Uri uri, Map<String, String> headers) {
-    return http.get(uri, headers: headers).timeout(ApiConfig.connectTimeout);
+  Future<http.Response> _sendRequest(
+    Uri uri, {
+    required String method,
+    required Map<String, String> headers,
+    Object? body,
+  }) {
+    final request = method == 'POST'
+        ? http.post(
+            uri,
+            headers: headers,
+            body: body == null ? null : jsonEncode(body),
+          )
+        : http.get(uri, headers: headers);
+    return request.timeout(ApiConfig.connectTimeout);
   }
 }
 
 abstract interface class DriverHomeRepository {
   Future<DriverHomeData> loadHomeData();
+
+  Future<void> acceptAssignment(int assignmentId);
+
+  Future<void> rejectAssignment({
+    required int assignmentId,
+    required int shipmentId,
+    required String reason,
+  });
 }
 
 class DriverHomeData {

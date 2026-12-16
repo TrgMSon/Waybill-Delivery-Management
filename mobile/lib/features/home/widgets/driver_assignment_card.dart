@@ -7,11 +7,19 @@ class DriverAssignmentCard extends StatelessWidget {
   const DriverAssignmentCard({
     required this.assignment,
     required this.isOffer,
+    required this.actionsDisabled,
+    required this.isSubmitting,
+    required this.onAccept,
+    required this.onReject,
     super.key,
   });
 
   final DriverHomeAssignment assignment;
   final bool isOffer;
+  final bool actionsDisabled;
+  final bool isSubmitting;
+  final VoidCallback? onAccept;
+  final VoidCallback? onReject;
 
   @override
   Widget build(BuildContext context) {
@@ -134,6 +142,53 @@ class DriverAssignmentCard extends StatelessWidget {
                     color: HomeColors.navy,
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (isOffer) ...[
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: actionsDisabled ? null : onReject,
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    label: const Text('Từ chối'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFC64747),
+                      side: const BorderSide(color: Color(0xFFF0CACA)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: actionsDisabled ? null : onAccept,
+                    icon: isSubmitting
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.check_rounded, size: 18),
+                    label: Text(isSubmitting ? 'Đang gửi' : 'Chấp nhận'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: HomeColors.blue,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
                   ),
                 ),
               ],

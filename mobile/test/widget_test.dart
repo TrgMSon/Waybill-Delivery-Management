@@ -31,9 +31,53 @@ void main() {
     expect(find.text('850K'), findsNothing);
     expect(find.text('Lộ trình tiếp theo'), findsNothing);
   });
+
+  testWidgets('accepts an offered assignment', (tester) async {
+    final repository = _FakeDriverHomeRepository();
+    await tester.pumpWidget(
+      MaterialApp(home: HomeScreen(repository: repository)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Chấp nhận'));
+    await tester.pumpAndSettle();
+
+    expect(repository.acceptedAssignmentIds, [1]);
+    expect(find.text('Đã chấp nhận lời mời giao hàng.'), findsOneWidget);
+  });
+
+  testWidgets('requires a reason before rejecting an offered assignment', (
+    tester,
+  ) async {
+    final repository = _FakeDriverHomeRepository();
+    await tester.pumpWidget(
+      MaterialApp(home: HomeScreen(repository: repository)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Từ chối'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xác nhận từ chối'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Vui lòng nhập lý do từ chối.'), findsOneWidget);
+    expect(repository.rejectedAssignments, isEmpty);
+
+    await tester.enterText(find.byType(TextFormField), 'Không thể nhận đơn');
+    await tester.tap(find.text('Xác nhận từ chối'));
+    await tester.pumpAndSettle();
+
+    expect(repository.rejectedAssignments, [
+      (assignmentId: 1, shipmentId: 11, reason: 'Không thể nhận đơn'),
+    ]);
+  });
 }
 
 class _FakeDriverHomeRepository implements DriverHomeRepository {
+  final List<int> acceptedAssignmentIds = [];
+  final List<({int assignmentId, int shipmentId, String reason})>
+  rejectedAssignments = [];
+
   @override
   Future<DriverHomeData> loadHomeData() async {
     return DriverHomeData(
@@ -60,6 +104,24 @@ class _FakeDriverHomeRepository implements DriverHomeRepository {
         ),
       ],
     );
+  }
+
+  @override
+  Future<void> acceptAssignment(int assignmentId) async {
+    acceptedAssignmentIds.add(assignmentId);
+  }
+
+  @override
+  Future<void> rejectAssignment({
+    required int assignmentId,
+    required int shipmentId,
+    required String reason,
+  }) async {
+    rejectedAssignments.add((
+      assignmentId: assignmentId,
+      shipmentId: shipmentId,
+      reason: reason,
+    ));
   }
 
   DriverHomeShipment _shipment({
