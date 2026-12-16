@@ -8,7 +8,9 @@ import 'package:mobile/features/home/widgets/home_colors.dart';
 import 'package:mobile/features/home/widgets/home_error_message.dart';
 import 'package:mobile/features/home/widgets/home_header.dart';
 import 'package:mobile/features/home/widgets/home_loading_indicator.dart';
+import 'package:mobile/features/home/widgets/home_shipments_button.dart';
 import 'package:mobile/features/home/widgets/reject_reason_dialog.dart';
+import 'package:mobile/features/shipments/screens/shipment_list_screen.dart';
 import 'package:mobile/utils/app_preferences.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -84,6 +86,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   email: _driverName,
                   onRefresh: _loadHomeData,
                   refreshing: _isLoading,
+                ),
+                const SizedBox(height: 24),
+                HomeShipmentsButton(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ShipmentListScreen(),
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 24),
                 if (_errorMessage != null) ...[
