@@ -37,7 +37,11 @@ class AuthService {
           .post(
             uri,
             headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'email': email.trim(), 'password': password}),
+            body: jsonEncode({
+              'email': email.trim(),
+              'password': password,
+              'clientType': 'MOBILE_DRIVER',
+            }),
           )
           .timeout(ApiConfig.connectTimeout);
 
