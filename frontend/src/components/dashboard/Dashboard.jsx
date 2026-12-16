@@ -98,7 +98,7 @@ export default function Dashboard({ user, onSignOut }) {
           <span className="brand-mark"><Icon name="box" size={22} /></span>
           <span>Waybill Delivery Management</span>
         </a>
-        <div className="sidebar-label">KHÔNG GIAN LÀM VIỆC</div>
+        <div className="sidebar-label">TRANG CHỦ</div>
         <nav className="side-nav" aria-label="Điều hướng chính">
           <button className={`side-nav-item ${activeView === 'shipments' ? 'active' : ''}`} type="button" onClick={() => { setActiveView('shipments'); setMobileMenu(false) }}><Icon name="box" /><span>Vận đơn</span><span className="nav-count">{totalItems}</span></button>
           <button className={`side-nav-item ${activeView === 'workflow' ? 'active' : ''}`} type="button" onClick={() => { setActiveView('workflow'); setMobileMenu(false) }}><Icon name={user.role === 'ADMIN' ? 'grid' : 'check'} /><span>{workflowLabel}</span></button>
@@ -116,8 +116,7 @@ export default function Dashboard({ user, onSignOut }) {
       <main className="main-content">
         <header className="topbar">
           <button className="mobile-menu-button icon-button" type="button" aria-label="Mở menu" onClick={() => setMobileMenu(!mobileMenu)}><Icon name="menu" /></button>
-          <div className="breadcrumb"><span>Không gian làm việc</span><Icon name="chevron" size={14} /><b>{activeView === 'workflow' ? workflowLabel : 'Vận đơn'}</b></div>
-          <div className="topbar-right"><span className="connection-dot" /> Hệ thống đang hoạt động</div>
+          <div className="breadcrumb"><span>Trang chủ</span><Icon name="chevron" size={14} /><b>{activeView === 'workflow' ? workflowLabel : 'Vận đơn'}</b></div>
         </header>
 
         <div className="page-content">

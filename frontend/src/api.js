@@ -72,15 +72,6 @@ export async function login(credentials) {
   return result.data;
 }
 
-export async function register(userDetails) {
-  return readJson(await fetch(`${API_BASE_URL}/api/auth/register`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify(userDetails),
-  }))
-}
-
 export async function logout() {
   try {
     await request('/api/auth/logout', { method: 'POST' });

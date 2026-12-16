@@ -91,7 +91,7 @@
 .login-story {
   position: relative;
   display: flex;
-  min-height: 740px;
+  min-height: 100vh;
   flex-direction: column;
   overflow: hidden;
   padding: 38px clamp(36px, 6vw, 92px) 25px;
@@ -243,7 +243,7 @@
 .login-panel {
   position: relative;
   display: flex;
-  min-height: 740px;
+  min-height: 100vh;
   align-items: center;
   justify-content: center;
   padding: 50px 42px 80px;
@@ -321,16 +321,6 @@
   margin-top: 18px;
 }
 
-.register-phone-label {
-  margin-top: 16px;
-}
-
-.register-phone-label span {
-  color: #9aa39f;
-  font-size: 10px;
-  font-weight: 450;
-}
-
 .login-submit {
   min-height: 47px;
   margin-top: 23px;
@@ -350,25 +340,6 @@
   margin: 12px 0 0;
   color: #187653;
   font-size: 12px;
-}
-
-.auth-mode-toggle {
-  display: block;
-  margin: 17px auto 0;
-  padding: 5px 8px;
-  color: #18765f;
-  background: transparent;
-  border: 0;
-  border-radius: 5px;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.auth-mode-toggle:hover {
-  color: #105941;
-  background: #f0f7f4;
 }
 
 .demo-hint {
@@ -658,7 +629,6 @@
   font-size: 10px;
 }
 
-.connection-dot,
 .metric-dot {
   width: 7px;
   height: 7px;
@@ -1427,6 +1397,7 @@
   .login-page {
     display: block;
     min-height: 100vh;
+    min-height: 100dvh;
     background: #fff;
   }
 
@@ -1436,6 +1407,7 @@
 
   .login-panel {
     min-height: 100vh;
+    min-height: 100dvh;
     align-items: flex-start;
     padding: 26px 25px 75px;
   }

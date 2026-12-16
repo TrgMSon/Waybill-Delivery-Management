@@ -3,6 +3,7 @@ package com.trgmson.backend.service.impl;
 import java.time.Instant;
 import java.util.Objects;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -15,6 +16,7 @@ import com.trgmson.backend.exception.UnauthorizedException;
 import com.trgmson.backend.model.RefreshToken;
 import com.trgmson.backend.model.Driver;
 import com.trgmson.backend.model.User;
+import com.trgmson.backend.model.enums.ClientType;
 import com.trgmson.backend.model.enums.Role;
 import com.trgmson.backend.model.enums.UserStatus;
 import com.trgmson.backend.repository.DriverRepository;
@@ -77,6 +79,14 @@ public class AuthServiceImpl implements AuthService {
         boolean isValidPass = passwordEncoder.matches(req.getPassword(), user.getPasswordHash());
         if (!isValidPass) {
             throw new UnauthorizedException("Email hoặc mật khẩu không chính xác");
+        }
+
+        if (req.getClientType().equals(ClientType.WEB_ADMIN) && !user.getRole().equals(Role.ADMIN)) {
+            throw new AccessDeniedException("Tài khoản không có quyền đăng nhập Web quản trị");
+        }
+
+        if (req.getClientType().equals(ClientType.MOBILE_DRIVER) && !user.getRole().equals(Role.DRIVER)) {
+            throw new AccessDeniedException("Tài khoản không có quyền đăng nhập ứng dụng tài xế");
         }
 
         if (user.getStatus() == UserStatus.LOCKED) {
