@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -11,10 +13,12 @@ class AuthService {
   static const String _keyRefreshToken = 'refreshToken';
 
   final FlutterSecureStorage _secureStorage;
+  final http.Client? _httpClient;
   Future<String?>? _refreshInProgress;
 
-  AuthService({FlutterSecureStorage? secureStorage})
-    : _secureStorage = secureStorage ?? const FlutterSecureStorage();
+  AuthService({FlutterSecureStorage? secureStorage, http.Client? client})
+    : _secureStorage = secureStorage ?? const FlutterSecureStorage(),
+      _httpClient = client;
 
   String? _extractCookieValue(String? setCookieHeader, String cookieName) {
     if (setCookieHeader == null || setCookieHeader.isEmpty) return null;
@@ -184,42 +188,66 @@ class AuthService {
   ) async {
     try {
       final uri = Uri.parse('${ApiConfig.baseUrl}/auth/register');
-      final res = await http
-          .post(
-            uri,
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'email': email.trim(),
-              'fullName': fullName.trim(),
-              'phone': phone.trim(),
-              'password': password.trim(),
-            }),
-          )
-          .timeout(ApiConfig.connectTimeout);
+      final headers = {'Content-Type': 'application/json'};
+      final body = jsonEncode({
+        'email': email.trim(),
+        'fullName': fullName.trim(),
+        'phone': phone.trim(),
+        'password': password,
+      });
+      final request = _httpClient == null
+          ? http.post(uri, headers: headers, body: body)
+          : _httpClient.post(uri, headers: headers, body: body);
+      final res = await request.timeout(ApiConfig.connectTimeout);
 
-      final decoded = res.body.isNotEmpty ? jsonDecode(res.body) : null;
-      final Map<String, dynamic>? rootMap = decoded is Map<String, dynamic>
-          ? decoded
-          : null;
+      final Object? decoded;
+      try {
+        decoded = res.body.isNotEmpty ? jsonDecode(res.body) : null;
+      } on FormatException {
+        return AuthResponse(
+          success: false,
+          message: res.statusCode >= 200 && res.statusCode < 300
+              ? 'Máy chủ trả về dữ liệu không hợp lệ.'
+              : 'Đăng ký thất bại (HTTP ${res.statusCode}).',
+        );
+      }
 
-      final bool apiSuccess = rootMap?['success'] is bool
+      final rootMap = decoded is Map<String, dynamic> ? decoded : null;
+      final apiSuccess = rootMap?['success'] is bool
           ? rootMap!['success'] as bool
-          : (res.statusCode >= 200 && res.statusCode < 300);
+          : res.statusCode >= 200 && res.statusCode < 300;
 
-      if (apiSuccess) {
+      if (res.statusCode >= 200 && res.statusCode < 300 && apiSuccess) {
         return AuthResponse(
           success: true,
-          message: rootMap!['message'].toString(),
+          message: rootMap?['message']?.toString() ?? 'Đăng ký thành công.',
           role: null,
         );
       }
 
-      final errorMsg =
-          rootMap?['message']?.toString() ??
-          (res.body.isNotEmpty ? res.body : 'Đăng ký thất bại');
-      return AuthResponse(success: false, message: errorMsg);
-    } catch (_) {
-      return const AuthResponse(success: false, message: 'Lỗi kết nối');
+      return AuthResponse(
+        success: false,
+        message:
+            rootMap?['message']?.toString() ??
+            (res.body.isNotEmpty
+                ? res.body
+                : 'Đăng ký thất bại (HTTP ${res.statusCode}).'),
+      );
+    } on SocketException {
+      return const AuthResponse(
+        success: false,
+        message: 'Không thể kết nối máy chủ. Vui lòng kiểm tra mạng.',
+      );
+    } on http.ClientException {
+      return const AuthResponse(
+        success: false,
+        message: 'Không thể kết nối máy chủ. Vui lòng kiểm tra mạng.',
+      );
+    } on TimeoutException {
+      return const AuthResponse(
+        success: false,
+        message: 'Máy chủ phản hồi quá lâu. Vui lòng thử lại.',
+      );
     }
   }
 }
