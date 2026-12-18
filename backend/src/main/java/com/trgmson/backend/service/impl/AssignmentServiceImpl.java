@@ -1,5 +1,6 @@
 package com.trgmson.backend.service.impl;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -61,6 +62,25 @@ public class AssignmentServiceImpl implements AssignmentService {
             throw new BadRequestException("Đơn hàng với ID " + shipmentId + " đã được phân công.");
         }
 
+        if (driver.getStatus().equals(DriverStatus.OFFLINE)) {
+            throw new BadRequestException("Tài xế hiện chưa hoạt động");
+        }
+
+        ShipmentStatus currentStatus = shipment.getStatus();
+        if (!currentStatus.canTransitionTo(ShipmentStatus.ASSIGNED)) {
+            throw new BadRequestException(" Không thể phân công đơn hàng với trạng thái " + currentStatus);
+        }
+
+        int currentLoadKg = sumWeightByDriverIdAndStatusIn(driverId, ACTIVE_STATUSES);
+        if (BigDecimal.valueOf(currentLoadKg).add(shipment.getWeightKg()).compareTo(driver.getMaxLoadKg()) > 0) {
+            throw new BadRequestException("Tài xế đã đạt tải trọng tối đa, không thể phân công thêm đơn hàng.");
+        }
+
+        int concurrentAssignments = assignmentRepository.countByDriverIdAndStatusIn(driverId, ACTIVE_STATUSES);
+        if (concurrentAssignments >= driver.getMaxActiveShipments()) {
+            throw new BadRequestException("Tài xế đã đạt số lượng đơn hàng tối đa.");
+        }
+
         Assignment assignment = new Assignment();
         assignment.setShipment(shipment);
         assignment.setDriver(driver);
@@ -88,10 +108,20 @@ public class AssignmentServiceImpl implements AssignmentService {
             throw new ConflictException("Tài xế với ID " + driverId + " không khả dụng.");
         }
 
+        if (driver.getStatus().equals(DriverStatus.OFFLINE)) {
+            throw new BadRequestException("Tài xế hiện chưa hoạt động");
+        }
+
         Shipment shipment = previous.getShipment();
-        if (shipment.getStatus() == ShipmentStatus.PICKED_UP) {
+        if (shipment.getStatus() != ShipmentStatus.CREATED && shipment.getStatus() != ShipmentStatus.ASSIGNED) {
             throw new ConflictException("Đơn hàng đã được lấy, không thể đổi tài xế.");
         }
+
+        int currentLoadKg = sumWeightByDriverIdAndStatusIn(driverId, ACTIVE_STATUSES);
+        if (BigDecimal.valueOf(currentLoadKg).add(shipment.getWeightKg()).compareTo(driver.getMaxLoadKg()) > 0) {
+            throw new BadRequestException("Tài xế đã đạt tải trọng tối đa, không thể phân công thêm đơn hàng.");
+        }
+
         previous.setStatus(AssignmentStatus.CANCELLED);
         previous.setReason("Đổi tài xế");
         previous.setRespondedAt(Instant.now());
@@ -252,5 +282,11 @@ public class AssignmentServiceImpl implements AssignmentService {
                 assignment.getShipment().getId(),
                 assignment.getDriver() == null ? null : assignment.getDriver().getId(),
                 assignment.getStatus().name());
+    }
+
+    private int sumWeightByDriverIdAndStatusIn(Long driverId, List<AssignmentStatus> activeStatuses) {
+        return assignmentRepository.findAllByDriverIdAndStatusIn(driverId, activeStatuses).stream()
+                .mapToInt(a -> a.getShipment().getWeightKg().intValue())
+                .sum();
     }
 }
