@@ -89,6 +89,8 @@ Tài khoản tài xế chỉ xem và phản hồi các vận đơn được phâ
 
 Frontend hiện kết nối các REST API xác thực, vận đơn, tài xế và phân công. Các bảng `proof_of_delivery` và `cod_settlements` hiện chỉ có schema/dữ liệu mẫu, chưa có REST API để giao diện gửi/nhận nghiệp vụ tương ứng.
 
+Để áp dụng các migration Flyway lên database Supabase, xem [hướng dẫn Flyway và Supabase](backend/FLYWAY_SUPABASE.md).
+
 ## Xác thực và cấu hình triển khai
 
 - Access token chỉ được giữ trong bộ nhớ của frontend; tải lại trang sẽ gọi API refresh để lấy access token mới.
