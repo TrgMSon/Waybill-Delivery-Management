@@ -1,6 +1,7 @@
 package com.trgmson.backend.repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,4 +31,8 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
             Long driverId, AssignmentStatus status, Pageable pageable);
 
     Page<Assignment> findByDriverId(Long driverId, Pageable pageable);
+
+    int countByDriverIdAndStatusIn(Long driverId, List<AssignmentStatus> activeStatuses);
+
+    List<Assignment> findAllByDriverIdAndStatusIn(Long driverId, List<AssignmentStatus> activeStatuses);
 }
