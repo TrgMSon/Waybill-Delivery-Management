@@ -11,7 +11,7 @@ WORKDIR /app
 
 COPY backend/pom.xml ./
 COPY backend/src ./src
-COPY --from=frontend-build /workspace/frontend/build ./src/main/resources/static
+COPY --from=frontend-build /workspace/frontend/dist ./src/main/resources/static
 
 RUN mvn -B clean package -DskipTests
 
