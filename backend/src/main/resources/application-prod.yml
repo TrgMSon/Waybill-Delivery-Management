@@ -18,6 +18,12 @@ spring:
 app:
   cors:
     allowed-origin-patterns: ${APP_CORS_ALLOWED_ORIGIN_PATTERNS}
+  
+  admin-bootstrap:
+    enabled: ${APP_ADMIN_BOOTSTRAP_ENABLED:false}
+    email: ${APP_ADMIN_EMAIL:}
+    password-hash: ${APP_ADMIN_PASSWORD_HASH:}
+    full-name: ${APP_ADMIN_FULL_NAME:System Admin}
 
 auth:
   cookie:
