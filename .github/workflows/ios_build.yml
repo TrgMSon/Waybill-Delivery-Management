@@ -56,6 +56,45 @@ jobs:
           flutter-version: '3.50.3'
           cache: true
 
+      - name: Tạo version và build number
+        id: version
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          pubspec_path = Path("pubspec.yaml")
+          content = pubspec_path.read_text(encoding="utf-8")
+          run_num = int(os.environ["GITHUB_RUN_NUMBER"])
+          version_info = {}
+
+          def bump_version(match):
+              prefix = match.group(1)
+              ver_name = match.group(2)
+              old_code = int(match.group(3)) if match.group(3) else 0
+              new_code = max(old_code + 1, run_num)
+              print(f"Cập nhật version: {ver_name}+{old_code} -> {ver_name}+{new_code}")
+              version_info["name"] = ver_name
+              version_info["build_number"] = new_code
+              return f"{prefix}{ver_name}+{new_code}"
+
+          new_content, count = re.subn(
+              r"^(version:\s*)([0-9]+\.[0-9]+\.[0-9]+)(?:\+([0-9]+))?",
+              bump_version,
+              content,
+              count=1,
+              flags=re.MULTILINE,
+          )
+          if count == 0:
+              raise SystemExit("Không tìm thấy dòng version: hợp lệ trong pubspec.yaml")
+
+          pubspec_path.write_text(new_content, encoding="utf-8")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"version={version_info['name']}\n")
+              output.write(f"build_number={version_info['build_number']}\n")
+          PY
+
       - name: Cài thư viện
         run: flutter pub get
 
@@ -80,22 +119,28 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
-          zip -qry waybill-delivery-unsigned.ipa Payload
-          ls -lh waybill-delivery-unsigned.ipa
+          VERSION="${{ steps.version.outputs.version }}"
+          BUILD_NUMBER="${{ steps.version.outputs.build_number }}"
+          IPA_NAME="waybill-delivery-${VERSION}-${BUILD_NUMBER}-unsigned.ipa"
+          zip -qry "$IPA_NAME" Payload
+          echo "IPA_NAME=$IPA_NAME" >> "$GITHUB_ENV"
+          ls -lh "$IPA_NAME"
 
       - name: Đăng lên Releases (link tải cố định)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="ios-latest-${GITHUB_REF_NAME//\//-}"
+          VERSION="${{ steps.version.outputs.version }}"
+          BUILD_NUMBER="${{ steps.version.outputs.build_number }}"
           gh release delete "$TAG" --yes --cleanup-tag || true
-          gh release create "$TAG" waybill-delivery-unsigned.ipa --prerelease --target "$GITHUB_SHA" \
-            --title "iOS mới nhất – $GITHUB_REF_NAME" \
-            --notes "IPA chưa ký từ commit ${GITHUB_SHA::7} trên nhánh $GITHUB_REF_NAME. Tải về, cài lên iPhone bằng Sideloadly."
-          echo "Link tải: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/waybill-delivery-unsigned.ipa"
+          gh release create "$TAG" "$IPA_NAME" --prerelease --target "$GITHUB_SHA" \
+            --title "iOS v${VERSION}+${BUILD_NUMBER} – $GITHUB_REF_NAME" \
+            --notes "IPA chưa ký phiên bản ${VERSION} (build ${BUILD_NUMBER}) từ commit ${GITHUB_SHA::7} trên nhánh $GITHUB_REF_NAME. Tải về, cài lên iPhone bằng Sideloadly."
+          echo "Link tải: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$IPA_NAME"
 
       - uses: actions/upload-artifact@v5
         with:
           name: waybill-delivery-ios-unsigned
-          path: mobile/waybill-delivery-unsigned.ipa
+          path: mobile/*.ipa
           retention-days: 14
