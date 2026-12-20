@@ -60,7 +60,7 @@ jobs:
         run: flutter pub get
 
       - name: Tạo cấu trúc iOS (nếu dự án chưa có)
-        run: flutter create --platforms=ios --org com.wateringsystem --project-name watering_app .
+        run: flutter create --platforms=ios --org com.waybilldelivery --project-name waybill_delivery .
 
       - name: Cho phép gọi backend qua HTTP
         run: |
@@ -69,7 +69,7 @@ jobs:
               PLIST=ios/Runner/Info.plist
               /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$PLIST"
               /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" "$PLIST"
-              /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string 'Kết nối tới máy chủ tưới cây trong mạng nội bộ.'" "$PLIST"
+              /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string 'Kết nối tới máy chủ Waybill Delivery trong mạng nội bộ.'" "$PLIST"
               ;;
           esac
 
@@ -80,8 +80,8 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
-          zip -qry watering-app-unsigned.ipa Payload
-          ls -lh watering-app-unsigned.ipa
+          zip -qry waybill-delivery-unsigned.ipa Payload
+          ls -lh waybill-delivery-unsigned.ipa
 
       - name: Đăng lên Releases (link tải cố định)
         env:
@@ -89,13 +89,13 @@ jobs:
         run: |
           TAG="ios-latest-${GITHUB_REF_NAME//\//-}"
           gh release delete "$TAG" --yes --cleanup-tag || true
-          gh release create "$TAG" watering-app-unsigned.ipa --prerelease --target "$GITHUB_SHA" \
+          gh release create "$TAG" waybill-delivery-unsigned.ipa --prerelease --target "$GITHUB_SHA" \
             --title "iOS mới nhất – $GITHUB_REF_NAME" \
             --notes "IPA chưa ký từ commit ${GITHUB_SHA::7} trên nhánh $GITHUB_REF_NAME. Tải về, cài lên iPhone bằng Sideloadly."
-          echo "Link tải: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/watering-app-unsigned.ipa"
+          echo "Link tải: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/waybill-delivery-unsigned.ipa"
 
       - uses: actions/upload-artifact@v5
         with:
-          name: watering-app-ios-unsigned
-          path: mobile/watering-app-unsigned.ipa
+          name: waybill-delivery-ios-unsigned
+          path: mobile/waybill-delivery-unsigned.ipa
           retention-days: 14
