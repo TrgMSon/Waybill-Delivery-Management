@@ -1,0 +1,139 @@
+package com.trgmson.backend.service.impl;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+
+import com.trgmson.backend.dto.pod.CreatePodRequest;
+import com.trgmson.backend.dto.pod.PodResponse;
+import com.trgmson.backend.exception.ConflictException;
+import com.trgmson.backend.model.Driver;
+import com.trgmson.backend.model.ProofOfDelivery;
+import com.trgmson.backend.model.Shipment;
+import com.trgmson.backend.model.enums.AssignmentStatus;
+import com.trgmson.backend.model.enums.ShipmentStatus;
+import com.trgmson.backend.repository.AssignmentRepository;
+import com.trgmson.backend.repository.DriverRepository;
+import com.trgmson.backend.repository.ProofOfDeliveryRepository;
+import com.trgmson.backend.repository.ShipmentRepository;
+import com.trgmson.backend.service.ProofOfDeliveryService;
+
+import jakarta.transaction.Transactional;
+
+@Service
+public class ProofOfDeliveryServiceImpl implements ProofOfDeliveryService {
+    private static final List<AssignmentStatus> ACTIVE_STATUSES = List.of(AssignmentStatus.ACCEPTED);
+
+    private ProofOfDeliveryRepository proofOfDeliveryRepository;
+    private ShipmentRepository shipmentRepository;
+    private DriverRepository driverRepository;
+    private AssignmentRepository assignmentRepository;
+
+    public ProofOfDeliveryServiceImpl(ProofOfDeliveryRepository proofOfDeliveryRepository,
+            ShipmentRepository shipmentRepository, DriverRepository driverRepository,
+            AssignmentRepository assignmentRepository) {
+        this.proofOfDeliveryRepository = proofOfDeliveryRepository;
+        this.shipmentRepository = shipmentRepository;
+        this.driverRepository = driverRepository;
+        this.assignmentRepository = assignmentRepository;
+    }
+
+    @Override
+    @Transactional
+    public PodResponse createPod(CreatePodRequest request) {
+        Optional<Shipment> shipmentOpt = shipmentRepository.findById(request.getShipmentId());
+        if (shipmentOpt.isEmpty()) {
+            throw new ConflictException("Đơn hàng không tồn tại");
+        }
+
+        Shipment shipment = shipmentOpt.get();
+        if (!shipment.getStatus().equals(ShipmentStatus.IN_TRANSIT)) {
+            throw new ConflictException("Trạng thái đơn hàng không hợp lệ");
+        }
+
+        Optional<Driver> driverOpt = driverRepository.findById(request.getDriverId());
+        if (driverOpt.isEmpty()) {
+            throw new ConflictException("Tài xế không tồn tại");
+        }
+
+        Driver driver = driverOpt.get();
+        boolean isDriverAccepted = assignmentRepository.existsByShipmentIdAndDriverIdAndStatusIn(
+                request.getShipmentId(), request.getDriverId(), ACTIVE_STATUSES);
+        if (!isDriverAccepted) {
+            throw new ConflictException("Tài xế chưa chấp nhận phân công của đơn hàng này");
+        }
+
+        boolean hasPod = proofOfDeliveryRepository.existsByShipmentId(request.getShipmentId());
+        if (hasPod) {
+            throw new ConflictException("Đơn hàng đã có chứng nhận giao hàng");
+        }
+
+        ProofOfDelivery pod = new ProofOfDelivery();
+        pod.setShipment(shipment);
+        pod.setDriver(driver);
+        pod.setImageUrl(request.getImageUrl());
+        pod.setReceiverName(request.getReceiverName());
+        pod.setNote(request.getNote());
+
+        ProofOfDelivery savedPod = proofOfDeliveryRepository.save(pod);
+
+        shipment.setStatus(ShipmentStatus.DELIVERED);
+        shipmentRepository.save(shipment);
+
+        return PodResponse.builder()
+                .id(savedPod.getId())
+                .shipmentId(savedPod.getShipment().getId())
+                .driverId(savedPod.getDriver().getId())
+                .imageUrl(savedPod.getImageUrl())
+                .receiverName(savedPod.getReceiverName())
+                .note(savedPod.getNote())
+                .build();
+    }
+
+    @Override
+    public PodResponse getPodByShipmentId(Long shipmentId) {
+        Optional<Shipment> shipmentOpt = shipmentRepository.findById(shipmentId);
+        if (shipmentOpt.isEmpty()) {
+            throw new ConflictException("Đơn hàng không tồn tại");
+        }
+
+        Optional<ProofOfDelivery> proofOfDeliveryOpt = proofOfDeliveryRepository.findByShipmentId(shipmentId);
+        if (proofOfDeliveryOpt.isEmpty()) {
+            throw new ConflictException("Không tồn tại bằng chứng giao hàng của đơn hàng");
+        }
+
+        ProofOfDelivery pod = proofOfDeliveryOpt.get();
+
+        return PodResponse.builder()
+                .id(pod.getId())
+                .shipmentId(pod.getShipment().getId())
+                .driverId(pod.getDriver().getId())
+                .imageUrl(pod.getImageUrl())
+                .receiverName(pod.getReceiverName())
+                .note(pod.getNote())
+                .build();
+    }
+
+    @Override
+    public Page<PodResponse> getPodByDriverId(Long driverId, Pageable pageable) {
+        Optional<Driver> driverOpt = driverRepository.findById(driverId);
+        if (driverOpt.isEmpty()) {
+            throw new ConflictException("Tài xế không tồn tại");
+        }
+
+        Driver driver = driverOpt.get();
+        Page<ProofOfDelivery> pods = proofOfDeliveryRepository.findByDriver(driver, pageable);
+
+        return pods.map(pod -> PodResponse.builder()
+                .id(pod.getId())
+                .shipmentId(pod.getShipment().getId())
+                .driverId(pod.getDriver().getId())
+                .imageUrl(pod.getImageUrl())
+                .receiverName(pod.getReceiverName())
+                .note(pod.getNote())
+                .build());
+    }
+}

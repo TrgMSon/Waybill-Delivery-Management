@@ -23,6 +23,8 @@ server:
 app:
   cors:
     allowed-origin-patterns: ${APP_CORS_ALLOWED_ORIGIN_PATTERNS:http://localhost:5173}
+  storage:
+    provider: ${APP_STORAGE_PROVIDER:local}
 
 auth:
   cookie:
