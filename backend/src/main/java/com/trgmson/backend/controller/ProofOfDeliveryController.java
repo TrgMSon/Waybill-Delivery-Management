@@ -46,6 +46,6 @@ public class ProofOfDeliveryController {
     @PreAuthorize("hasRole('DRIVER')")
     public ResponseEntity<PodResponse> createPod(@RequestBody CreatePodRequest request,
             @RequestPart(value = "image", required = false) MultipartFile image) {
-        return ResponseEntity.ok(proofOfDeliveryService.createPod(request));
+        return ResponseEntity.ok(proofOfDeliveryService.createPod(request, image));
     }
 }
