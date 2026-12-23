@@ -15,9 +15,6 @@ public class CreatePodRequest {
     @NotBlank(message = "Mã tài xế không được để trống")
     private Long driverId;
 
-    @NotBlank(message = "Ảnh minh chứng không được để trống")
-    private String imageUrl;
-
     @NotBlank(message = "Tên người nhận không được để trống")
     private String receiverName;
 

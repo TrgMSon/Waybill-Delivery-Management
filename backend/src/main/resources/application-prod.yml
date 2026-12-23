@@ -18,6 +18,8 @@ spring:
 app:
   cors:
     allowed-origin-patterns: ${APP_CORS_ALLOWED_ORIGIN_PATTERNS}
+  storage:
+    provider: ${APP_STORAGE_PROVIDER}
   
   admin-bootstrap:
     enabled: ${APP_ADMIN_BOOTSTRAP_ENABLED:false}
