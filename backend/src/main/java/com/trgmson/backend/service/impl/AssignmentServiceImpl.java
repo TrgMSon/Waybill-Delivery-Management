@@ -27,7 +27,7 @@ import com.trgmson.backend.repository.ShipmentRepository;
 import com.trgmson.backend.service.AssignmentService;
 import com.trgmson.backend.service.ShipmentService;
 
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AssignmentServiceImpl implements AssignmentService {

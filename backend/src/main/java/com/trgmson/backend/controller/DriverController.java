@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.trgmson.backend.dto.driver.DriverResponse;
 import com.trgmson.backend.repository.DriverRepository;
 
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 
 @RestController
 @RequestMapping("/api/drivers")

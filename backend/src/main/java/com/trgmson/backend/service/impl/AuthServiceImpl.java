@@ -25,7 +25,7 @@ import com.trgmson.backend.security.JwtService;
 import com.trgmson.backend.service.AuthService;
 import com.trgmson.backend.service.RefreshTokenService;
 
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuthServiceImpl implements AuthService {

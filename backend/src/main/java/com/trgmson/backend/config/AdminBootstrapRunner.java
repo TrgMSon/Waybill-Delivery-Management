@@ -16,7 +16,7 @@ import com.trgmson.backend.model.User;
 import com.trgmson.backend.model.enums.Role;
 import com.trgmson.backend.repository.UserRepository;
 
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 
 @Component
 @Profile("prod")

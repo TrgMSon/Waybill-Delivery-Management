@@ -6,6 +6,8 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.trgmson.backend.dto.pod.CreatePodRequest;
 import com.trgmson.backend.dto.pod.PodResponse;
@@ -19,9 +21,8 @@ import com.trgmson.backend.repository.AssignmentRepository;
 import com.trgmson.backend.repository.DriverRepository;
 import com.trgmson.backend.repository.ProofOfDeliveryRepository;
 import com.trgmson.backend.repository.ShipmentRepository;
+import com.trgmson.backend.service.PodStorageService;
 import com.trgmson.backend.service.ProofOfDeliveryService;
-
-import jakarta.transaction.Transactional;
 
 @Service
 public class ProofOfDeliveryServiceImpl implements ProofOfDeliveryService {
@@ -31,19 +32,21 @@ public class ProofOfDeliveryServiceImpl implements ProofOfDeliveryService {
     private ShipmentRepository shipmentRepository;
     private DriverRepository driverRepository;
     private AssignmentRepository assignmentRepository;
+    private PodStorageService podStorageService;
 
     public ProofOfDeliveryServiceImpl(ProofOfDeliveryRepository proofOfDeliveryRepository,
             ShipmentRepository shipmentRepository, DriverRepository driverRepository,
-            AssignmentRepository assignmentRepository) {
+            AssignmentRepository assignmentRepository, PodStorageService podStorageService) {
         this.proofOfDeliveryRepository = proofOfDeliveryRepository;
         this.shipmentRepository = shipmentRepository;
         this.driverRepository = driverRepository;
         this.assignmentRepository = assignmentRepository;
+        this.podStorageService = podStorageService;
     }
 
     @Override
     @Transactional
-    public PodResponse createPod(CreatePodRequest request) {
+    public PodResponse createPod(CreatePodRequest request, MultipartFile image) {
         Optional<Shipment> shipmentOpt = shipmentRepository.findById(request.getShipmentId());
         if (shipmentOpt.isEmpty()) {
             throw new ConflictException("Đơn hàng không tồn tại");
@@ -71,10 +74,12 @@ public class ProofOfDeliveryServiceImpl implements ProofOfDeliveryService {
             throw new ConflictException("Đơn hàng đã có chứng nhận giao hàng");
         }
 
+        String imageUrl = podStorageService.uploadPodImage(image, shipment.getId());
+
         ProofOfDelivery pod = new ProofOfDelivery();
         pod.setShipment(shipment);
         pod.setDriver(driver);
-        pod.setImageUrl(request.getImageUrl());
+        pod.setImageUrl(imageUrl);
         pod.setReceiverName(request.getReceiverName());
         pod.setNote(request.getNote());
 
