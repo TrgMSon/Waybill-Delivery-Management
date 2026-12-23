@@ -48,5 +48,10 @@
     "name": "app.admin-bootstrap.full-name",
     "type": "java.lang.String",
     "description": "A description for 'app.admin-bootstrap.full-name'"
+  },
+  {
+    "name": "app.storage.provider",
+    "type": "java.lang.String",
+    "description": "A description for 'app.storage.provider'"
   }
 ]}
