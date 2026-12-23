@@ -13,10 +13,10 @@ public enum ShipmentStatus {
             case CREATED -> Set.of(ASSIGNED, CANCELLED).contains(next);
             case ASSIGNED -> Set.of(PICKED_UP, CREATED, CANCELLED).contains(next); // CREATED nếu tài xế từ chối/hủy nhận
             case PICKED_UP -> Set.of(IN_TRANSIT, DELIVERED, DELIVERY_FAILED).contains(next);
-            case IN_TRANSIT -> Set.of(DELIVERED, DELIVERY_FAILED, RETURNING).contains(next);
+            case IN_TRANSIT -> Set.of(DELIVERED, DELIVERY_FAILED).contains(next);
             case RETURNING -> Set.of(RETURNED).contains(next);
-            case DELIVERY_FAILED -> Set.of(IN_TRANSIT, CANCELLED).contains(next); // Giao lại hoặc hoàn hủy
-            case DELIVERED, CANCELLED, RETURNED -> false; // Trạng thái kết thúc (Terminal states)
+            case DELIVERY_FAILED -> Set.of(RETURNING).contains(next); // hoàn trả về người gửi
+            case DELIVERED, CANCELLED, RETURNED -> false; // Trạng thái kết thúc
             default -> throw new ConflictException("Unexpected value: " + this);
         };
     }
