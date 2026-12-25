@@ -87,7 +87,14 @@ Tài khoản demo (được tạo bởi seed database):
 
 Tài khoản tài xế chỉ xem và phản hồi các vận đơn được phân công; tài khoản quản trị có thể tạo vận đơn, gán hoặc thu hồi phân công và chuyển trạng thái vận đơn.
 
-Frontend hiện kết nối các REST API xác thực, vận đơn, tài xế và phân công. Các bảng `proof_of_delivery` và `cod_settlements` hiện chỉ có schema/dữ liệu mẫu, chưa có REST API để giao diện gửi/nhận nghiệp vụ tương ứng.
+Frontend hiện kết nối các REST API xác thực, vận đơn, tài xế và phân công. Backend có API cho POD và đối soát COD; giao diện frontend/mobile chưa tích hợp các màn hình nghiệp vụ này.
+
+### API đối soát COD
+
+- Tài xế nộp đối soát cho ngày hiện tại hoặc ngày trước đó bằng `POST /api/cod/settlements/my`, với body gồm `settlementDate` (`yyyy-MM-dd`), `submittedAmount` và `note` tùy chọn.
+- `expectedAmount` được tính từ tổng COD của các POD thuộc tài xế, theo ngày giao tại múi giờ `Asia/Ho_Chi_Minh`. `MATCHED` được gán khi số tiền đã nộp bằng tổng kỳ vọng; nếu khác thì là `DISCREPANCY`.
+- Mỗi tài xế chỉ có một bản ghi cho mỗi ngày. Nộp lại cùng ngày bị từ chối với HTTP `409`; bản ghi đã tạo không được sửa qua API này.
+- Tài xế xem lịch sử của mình qua `GET /api/cod/settlements/my`; admin xem danh sách qua `GET /api/cod/settlements`, tùy chọn lọc bằng `driverId` và `settlementDate`. Cả hai API danh sách có phân trang.
 
 Để áp dụng các migration Flyway lên database Supabase, xem [hướng dẫn Flyway và Supabase](backend/FLYWAY_SUPABASE.md).
 
