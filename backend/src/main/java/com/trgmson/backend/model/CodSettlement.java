@@ -57,7 +57,7 @@ public class CodSettlement {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     @Builder.Default
-    private CodSettlementStatus status = CodSettlementStatus.OPEN;
+    private CodSettlementStatus status = CodSettlementStatus.DISCREPANCY;
 
     @Column(length = 500)
     private String note;
