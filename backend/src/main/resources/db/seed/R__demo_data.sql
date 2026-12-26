@@ -180,7 +180,7 @@ SELECT d.id, v.settlement_date, v.expected_amount, v.submitted_amount, v.status,
 FROM (VALUES
     ('driver1@demo.tms', current_date - 1, 500000,  500000,  'MATCHED',     'Khớp số liệu'),
     ('driver2@demo.tms', current_date - 1, 1200000, 1150000, 'DISCREPANCY', 'Thiếu 50.000 đ, chờ tài xế giải trình'),
-    ('driver3@demo.tms', current_date,     320000,  0,       'OPEN',        NULL)
+    ('driver3@demo.tms', current_date,     320000,  0,       'DISCREPANCY', 'Chưa nộp khoản COD cần đối soát')
 ) AS v(driver_email, settlement_date, expected_amount, submitted_amount, status, note)
 JOIN users u   ON u.email = v.driver_email
 JOIN drivers d ON d.user_id = u.id

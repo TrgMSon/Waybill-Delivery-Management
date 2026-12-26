@@ -1,6 +1,12 @@
 # Waybill Delivery Management
 
-Ứng dụng quản lý vận đơn và điều phối giao hàng gồm REST API Spring Boot, PostgreSQL và giao diện React.
+Ứng dụng quản lý vận đơn và điều phối giao hàng.
+
+## Công nghệ sử dụng
+
+- Backend: REST API Spring Boot, Java 21 và PostgreSQL.
+- Web frontend: React và Vite.
+- Mobile: Flutter.
 
 ## Mô tả nghiệp vụ
 
@@ -36,18 +42,37 @@
 - Giao diện điều phối hiển thị danh sách tài xế khả dụng, phân công/đổi tài xế, thu hồi lượt phân công và xem lịch sử.
 - Tài xế có màn hình riêng để lọc lời mời, xem thông tin giao hàng, chấp nhận hoặc từ chối kèm lý do.
 
+### Bằng chứng giao hàng (POD)
+
+- POD là bằng chứng cho một lần giao **thành công** đến người nhận, không phải bằng chứng cho lần giao thất bại hay hoàn hàng.
+- Chỉ tài xế có lượt phân công `ACCEPTED` mới được ghi nhận POD; vận đơn phải đang ở trạng thái `IN_TRANSIT`.
+- Khi giao thành công, tài xế gửi ảnh POD, tên người nhận và ghi chú tùy chọn. Hệ thống lưu POD cùng vận đơn và tài xế thực hiện giao, sau đó vận đơn chuyển sang `DELIVERED`.
+- Mỗi vận đơn chỉ có tối đa một POD. Nếu đã có POD thì không tạo bản ghi khác cho cùng vận đơn.
+- Nếu giao thất bại, không tạo POD. Ghi lý do thất bại trong lịch sử trạng thái rồi chuyển đơn theo luồng `DELIVERY_FAILED` → `RETURNING` → `RETURNED`; `RETURNED` xác nhận hàng đã về người gửi.
+- `CANCELLED` là đơn bị hủy, không đồng nghĩa với đã hoàn hàng. Với hàng đã lấy khỏi người gửi, phải theo dõi quá trình hoàn thay vì chỉ đánh dấu hủy.
+
+### Đối soát COD
+
+- `codAmount` trên vận đơn là số tiền tài xế cần thu hộ từ người nhận. Chỉ COD của vận đơn giao thành công, có POD của tài xế đó, được tính vào đối soát; đơn giao thất bại, đang hoàn, đã hoàn hoặc đã hủy không được tính.
+- Tài xế nộp một tổng số tiền cho một ngày đối soát. `expectedAmount` được tính bằng tổng `codAmount` của các POD do tài xế đó lập trong ngày, theo múi giờ `Asia/Ho_Chi_Minh`.
+- Hệ thống so sánh `submittedAmount` với `expectedAmount`: bằng nhau thì trạng thái là `MATCHED`, khác nhau thì là `DISCREPANCY`. Không còn trạng thái `OPEN`; bản ghi đối soát chỉ được tạo khi tài xế nộp số tiền.
+- Mỗi tài xế chỉ có một bản ghi đối soát cho mỗi ngày. Không cho nộp lại hoặc sửa bản ghi đã tạo; yêu cầu trùng ngày trả HTTP `409`. Không nhận ngày trong tương lai.
+- Nếu ngày đó không có POD/COD, tổng kỳ vọng bằng 0; nộp 0 sẽ có trạng thái `MATCHED`.
+- Admin có thể xem danh sách đối soát và lọc theo tài xế hoặc ngày. Tài xế chỉ xem lịch sử đối soát của chính mình.
+
 ### Luồng trạng thái vận đơn
 
 Hệ thống kiểm tra chuyển trạng thái bằng state machine:
 
 - `CREATED`: có thể chuyển sang `ASSIGNED` hoặc `CANCELLED`.
 - `ASSIGNED`: có thể chuyển sang `PICKED_UP`, quay lại `CREATED` hoặc `CANCELLED`.
-- `PICKED_UP`: có thể chuyển sang `IN_TRANSIT`, `DELIVERED` hoặc `DELIVERY_FAILED`.
+- `PICKED_UP`: luồng giao hàng thông thường chuyển sang `IN_TRANSIT`; state machine hiện cũng cho phép chuyển trực tiếp sang `DELIVERED` hoặc `DELIVERY_FAILED`.
 - `IN_TRANSIT`: có thể chuyển sang `DELIVERED` hoặc `DELIVERY_FAILED`.
-- `DELIVERY_FAILED`: có thể chuyển sang `IN_TRANSIT` hoặc `CANCELLED`.
-- `DELIVERED` và `CANCELLED` là trạng thái kết thúc.
+- `DELIVERY_FAILED`: chuyển sang `RETURNING` để hoàn hàng về người gửi.
+- `RETURNING`: chuyển sang `RETURNED` khi đã hoàn hàng thành công.
+- `DELIVERED`, `RETURNED` và `CANCELLED` là các trạng thái kết thúc.
 
-Trên giao diện, quản trị viên chỉ được chọn các trạng thái kế tiếp hợp lệ của vận đơn đang xem.
+Quy trình POD yêu cầu vận đơn ở `IN_TRANSIT`; khi POD được ghi nhận, backend chuyển sang `DELIVERED`. Trên giao diện, quản trị viên chỉ được chọn các trạng thái kế tiếp hợp lệ của vận đơn đang xem.
 
 ### Dữ liệu demo
 
@@ -87,7 +112,7 @@ Tài khoản demo (được tạo bởi seed database):
 
 Tài khoản tài xế chỉ xem và phản hồi các vận đơn được phân công; tài khoản quản trị có thể tạo vận đơn, gán hoặc thu hồi phân công và chuyển trạng thái vận đơn.
 
-Frontend hiện kết nối các REST API xác thực, vận đơn, tài xế và phân công. Các bảng `proof_of_delivery` và `cod_settlements` hiện chỉ có schema/dữ liệu mẫu, chưa có REST API để giao diện gửi/nhận nghiệp vụ tương ứng.
+Frontend hiện kết nối các REST API xác thực, vận đơn, tài xế và phân công. Backend có API cho POD và đối soát COD; giao diện frontend/mobile chưa tích hợp các màn hình nghiệp vụ này.
 
 Để áp dụng các migration Flyway lên database Supabase, xem [hướng dẫn Flyway và Supabase](backend/FLYWAY_SUPABASE.md).
 
