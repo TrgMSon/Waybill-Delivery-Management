@@ -12,9 +12,11 @@ import org.springframework.web.multipart.MultipartFile;
 import com.trgmson.backend.dto.pod.CreatePodRequest;
 import com.trgmson.backend.dto.pod.PodResponse;
 import com.trgmson.backend.exception.ConflictException;
+import com.trgmson.backend.exception.ForbiddenException;
 import com.trgmson.backend.model.Driver;
 import com.trgmson.backend.model.ProofOfDelivery;
 import com.trgmson.backend.model.Shipment;
+import com.trgmson.backend.model.User;
 import com.trgmson.backend.model.enums.AssignmentStatus;
 import com.trgmson.backend.model.enums.ShipmentStatus;
 import com.trgmson.backend.repository.AssignmentRepository;
@@ -46,7 +48,16 @@ public class ProofOfDeliveryServiceImpl implements ProofOfDeliveryService {
 
     @Override
     @Transactional
-    public PodResponse createPod(CreatePodRequest request, MultipartFile image) {
+    public PodResponse createPod(CreatePodRequest request, MultipartFile image, User currentUser) {
+        Optional<Driver> driverOpt = driverRepository.findByUserId(currentUser.getId());
+        if (driverOpt.isEmpty()) {
+            throw new ForbiddenException("Tài khoản không có quyền truy cập chức năng này");
+        }
+        Driver driver = driverOpt.get();
+        if (driver.getId() != request.getDriverId()) {
+            throw new ForbiddenException("Tài khoản không có quyền truy cập chức năng này");
+        }
+        
         Optional<Shipment> shipmentOpt = shipmentRepository.findById(request.getShipmentId());
         if (shipmentOpt.isEmpty()) {
             throw new ConflictException("Đơn hàng không tồn tại");
@@ -57,12 +68,7 @@ public class ProofOfDeliveryServiceImpl implements ProofOfDeliveryService {
             throw new ConflictException("Trạng thái đơn hàng không hợp lệ");
         }
 
-        Optional<Driver> driverOpt = driverRepository.findById(request.getDriverId());
-        if (driverOpt.isEmpty()) {
-            throw new ConflictException("Tài xế không tồn tại");
-        }
-
-        Driver driver = driverOpt.get();
+        
         boolean isDriverAccepted = assignmentRepository.existsByShipmentIdAndDriverIdAndStatusIn(
                 request.getShipmentId(), request.getDriverId(), ACTIVE_STATUSES);
         if (!isDriverAccepted) {
@@ -99,7 +105,12 @@ public class ProofOfDeliveryServiceImpl implements ProofOfDeliveryService {
     }
 
     @Override
-    public PodResponse getPodByShipmentId(Long shipmentId) {
+    public PodResponse getPodByShipmentId(Long shipmentId, User currentUser) {
+        Optional<Driver> driverOpt = driverRepository.findByUserId(currentUser.getId());
+        if (driverOpt.isEmpty()) {
+            throw new ForbiddenException("Tài khoản không có quyền truy cập chức năng này");
+        }
+
         Optional<Shipment> shipmentOpt = shipmentRepository.findById(shipmentId);
         if (shipmentOpt.isEmpty()) {
             throw new ConflictException("Đơn hàng không tồn tại");
@@ -123,13 +134,16 @@ public class ProofOfDeliveryServiceImpl implements ProofOfDeliveryService {
     }
 
     @Override
-    public Page<PodResponse> getPodByDriverId(Long driverId, Pageable pageable) {
-        Optional<Driver> driverOpt = driverRepository.findById(driverId);
+    public Page<PodResponse> getPodByDriverId(Long driverId, Pageable pageable, User currentUser) {
+        Optional<Driver> driverOpt = driverRepository.findByUserId(currentUser.getId());
         if (driverOpt.isEmpty()) {
-            throw new ConflictException("Tài xế không tồn tại");
+            throw new ForbiddenException("Tài khoản không có quyền truy cập chức năng này");
+        }
+        Driver driver = driverOpt.get();
+        if (driver.getId() != driverId) {
+            throw new ForbiddenException("Tài khoản không có quyền truy cập chức năng này");
         }
 
-        Driver driver = driverOpt.get();
         Page<ProofOfDelivery> pods = proofOfDeliveryRepository.findByDriver(driver, pageable);
 
         return pods.map(pod -> PodResponse.builder()
