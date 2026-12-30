@@ -25,6 +25,7 @@ import com.trgmson.backend.repository.ShipmentRepository;
 import com.trgmson.backend.repository.ShipmentStatusHistoryRepository;
 import com.trgmson.backend.repository.AssignmentRepository;
 import com.trgmson.backend.repository.DriverRepository;
+import com.trgmson.backend.repository.ProofOfDeliveryRepository;
 import com.trgmson.backend.service.ShipmentService;
 
 @Service
@@ -38,15 +39,18 @@ public class ShipmentServiceImpl implements ShipmentService {
     private final ShipmentStatusHistoryRepository historyRepository;
     private final AssignmentRepository assignmentRepository;
     private final DriverRepository driverRepository;
+    private final ProofOfDeliveryRepository proofOfDeliveryRepository;
 
     public ShipmentServiceImpl(ShipmentRepository shipmentRepository,
                                ShipmentStatusHistoryRepository historyRepository,
                                AssignmentRepository assignmentRepository,
-                               DriverRepository driverRepository) {
+                               DriverRepository driverRepository,
+                               ProofOfDeliveryRepository proofOfDeliveryRepository) {
         this.shipmentRepository = shipmentRepository;
         this.historyRepository = historyRepository;
         this.assignmentRepository = assignmentRepository;
         this.driverRepository = driverRepository;
+        this.proofOfDeliveryRepository = proofOfDeliveryRepository;
     }
 
     // =========================================================================
@@ -153,6 +157,11 @@ public class ShipmentServiceImpl implements ShipmentService {
     public ShipmentResponse transitionStatus(Long shipmentId, ShipmentStatus nextStatus, User actor, String note) {
         Shipment shipment = findShipmentOrThrow(shipmentId);
         ShipmentStatus currentStatus = shipment.getStatus();
+
+        if (nextStatus == ShipmentStatus.DELIVERED
+                && !proofOfDeliveryRepository.existsByShipmentId(shipmentId)) {
+            throw new ConflictException("Cần có bằng chứng giao hàng trước khi hoàn tất vận đơn.");
+        }
 
         // 1. Kiểm tra bước chuyển hợp lệ qua State Machine
         if (!currentStatus.canTransitionTo(nextStatus)) {
