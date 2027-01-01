@@ -73,7 +73,7 @@ public class SecurityConfig {
                                 "/logo*.png",
                                 "/vite.svg")
                         .permitAll()
-                        .requestMatchers("/api/auth/**", "/api/public/**").permitAll()
+                        .requestMatchers("/api/auth/**", "/api/public/**", "/api/health").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())
