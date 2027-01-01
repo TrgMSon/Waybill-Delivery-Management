@@ -25,6 +25,7 @@ import com.trgmson.backend.repository.ProofOfDeliveryRepository;
 import com.trgmson.backend.repository.ShipmentRepository;
 import com.trgmson.backend.service.PodStorageService;
 import com.trgmson.backend.service.ProofOfDeliveryService;
+import com.trgmson.backend.service.ShipmentService;
 
 @Service
 public class ProofOfDeliveryServiceImpl implements ProofOfDeliveryService {
@@ -35,15 +36,18 @@ public class ProofOfDeliveryServiceImpl implements ProofOfDeliveryService {
     private DriverRepository driverRepository;
     private AssignmentRepository assignmentRepository;
     private PodStorageService podStorageService;
+    private ShipmentService shipmentService;
 
     public ProofOfDeliveryServiceImpl(ProofOfDeliveryRepository proofOfDeliveryRepository,
             ShipmentRepository shipmentRepository, DriverRepository driverRepository,
-            AssignmentRepository assignmentRepository, PodStorageService podStorageService) {
+            AssignmentRepository assignmentRepository, PodStorageService podStorageService,
+            ShipmentService shipmentService) {
         this.proofOfDeliveryRepository = proofOfDeliveryRepository;
         this.shipmentRepository = shipmentRepository;
         this.driverRepository = driverRepository;
         this.assignmentRepository = assignmentRepository;
         this.podStorageService = podStorageService;
+        this.shipmentService = shipmentService;
     }
 
     @Override
@@ -89,10 +93,12 @@ public class ProofOfDeliveryServiceImpl implements ProofOfDeliveryService {
         pod.setReceiverName(request.getReceiverName());
         pod.setNote(request.getNote());
 
-        ProofOfDelivery savedPod = proofOfDeliveryRepository.save(pod);
-
-        shipment.setStatus(ShipmentStatus.DELIVERED);
-        shipmentRepository.save(shipment);
+        ProofOfDelivery savedPod = proofOfDeliveryRepository.saveAndFlush(pod);
+        shipmentService.transitionStatus(
+                shipment.getId(),
+                ShipmentStatus.DELIVERED,
+                driver.getUser(),
+                request.getNote());
 
         return PodResponse.builder()
                 .id(savedPod.getId())
