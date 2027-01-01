@@ -20,12 +20,35 @@ export default function Dashboard({ user, onSignOut }) {
   const [selected, setSelected] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
   const [editing, setEditing] = useState(null)
-  const [activeView, setActiveView] = useState('shipments')
+  const [activeView, setActiveView] = useState(() =>
+    window.location.pathname === '/workflow' ? 'workflow' : 'shipments',
+  )
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    function syncViewFromUrl() {
+      setActiveView(window.location.pathname === '/workflow' ? 'workflow' : 'shipments');
+    }
+
+    if (window.location.pathname === '/' || window.location.pathname === '') {
+      window.history.replaceState({ view: 'shipments' }, '', '/shipments');
+    }
+    window.addEventListener('popstate', syncViewFromUrl);
+    return () => window.removeEventListener('popstate', syncViewFromUrl);
+  }, []);
+
+  function navigateTo(view) {
+    const path = view === 'workflow' ? '/workflow' : '/shipments';
+    if (window.location.pathname !== path) {
+      window.history.pushState({ view }, '', path);
+    }
+    setActiveView(view);
+    setMobileMenu(false);
+  }
 
   useEffect(() => {
     let active = true;
@@ -94,14 +117,14 @@ export default function Dashboard({ user, onSignOut }) {
   return (
     <div className="app-shell">
       <aside className={`sidebar ${mobileMenu ? 'sidebar-open' : ''}`}>
-        <a className="brand brand-sidebar" href="/" aria-label="Waybill">
+        <a className="brand brand-sidebar" href="/shipments" aria-label="Waybill" onClick={(event) => { event.preventDefault(); navigateTo('shipments') }}>
           <span className="brand-mark"><Icon name="box" size={22} /></span>
           <span>Waybill Delivery Management</span>
         </a>
         <div className="sidebar-label">TRANG CHỦ</div>
         <nav className="side-nav" aria-label="Điều hướng chính">
-          <button className={`side-nav-item ${activeView === 'shipments' ? 'active' : ''}`} type="button" onClick={() => { setActiveView('shipments'); setMobileMenu(false) }}><Icon name="box" /><span>Vận đơn</span><span className="nav-count">{totalItems}</span></button>
-          <button className={`side-nav-item ${activeView === 'workflow' ? 'active' : ''}`} type="button" onClick={() => { setActiveView('workflow'); setMobileMenu(false) }}><Icon name={user.role === 'ADMIN' ? 'grid' : 'check'} /><span>{workflowLabel}</span></button>
+          <button className={`side-nav-item ${activeView === 'shipments' ? 'active' : ''}`} type="button" onClick={() => navigateTo('shipments')}><Icon name="box" /><span>Vận đơn</span><span className="nav-count">{totalItems}</span></button>
+          <button className={`side-nav-item ${activeView === 'workflow' ? 'active' : ''}`} type="button" onClick={() => navigateTo('workflow')}><Icon name={user.role === 'ADMIN' ? 'grid' : 'check'} /><span>{workflowLabel}</span></button>
         </nav>
         <div className="sidebar-bottom">
           <div className="help-card"><span className="help-symbol">?</span><b>Cần hỗ trợ?</b><p>Đội ngũ Waybill luôn sẵn sàng giúp bạn.</p></div>
