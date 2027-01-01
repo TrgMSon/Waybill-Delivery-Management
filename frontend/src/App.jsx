@@ -24,10 +24,21 @@ export default function App() {
     return () => { active = false; }
   }, []);
 
+  useEffect(() => {
+    if (checkingSession) return;
+
+    if (!user && window.location.pathname !== '/login') {
+      window.history.replaceState({ view: 'login' }, '', '/login');
+    } else if (user && (window.location.pathname === '/' || window.location.pathname === '/login')) {
+      window.history.replaceState({ view: 'shipments' }, '', '/shipments');
+    }
+  }, [checkingSession, user]);
+
   async function handleLogin(credentials) {
     const session = await login(credentials);
     setSessionError('');
     setUser(session.userResponse);
+    window.history.replaceState({ view: 'shipments' }, '', '/shipments');
   }
 
   async function handleLogout() {
@@ -39,6 +50,7 @@ export default function App() {
       throw error;
     } finally {
       setUser(null);
+      window.history.replaceState({ view: 'login' }, '', '/login');
     }
   }
 
