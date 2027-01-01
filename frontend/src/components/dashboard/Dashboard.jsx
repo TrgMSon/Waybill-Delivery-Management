@@ -34,7 +34,7 @@ export default function Dashboard({ user, onSignOut }) {
       setActiveView(window.location.pathname === '/workflow' ? 'workflow' : 'shipments');
     }
 
-    if (window.location.pathname === '/' || window.location.pathname === '') {
+    if (window.location.pathname === '/' || window.location.pathname === '' || window.location.pathname === '/login') {
       window.history.replaceState({ view: 'shipments' }, '', '/shipments');
     }
     window.addEventListener('popstate', syncViewFromUrl);

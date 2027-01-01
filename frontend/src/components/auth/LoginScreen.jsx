@@ -25,7 +25,7 @@ export default function LoginScreen({ onLogin }) {
   return (
     <main className="login-page">
       <section className="login-story">
-        <a className="brand brand-light" href="/" aria-label="Waybill home">
+        <a className="brand brand-light" href="/login" aria-label="Waybill home">
           <span className="brand-mark"><Icon name="box" size={23} /></span>
           <span>Waybill Delivery Management<span className="brand-dot">.</span></span>
         </a>
